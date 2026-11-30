@@ -642,6 +642,14 @@ func main() {
 					// above: nil = omit and preserve, pointer = set explicitly.
 					f.OmitEmpty = true
 					f.IsPointer = true
+				case "VPNClientConfigurationRemoteIPOverrideEnabled":
+					// A VPN server's "Alternate Address for Clients": the
+					// address UniFi writes into the client configurations it
+					// generates, in place of the WAN IP. Same tri-state
+					// contract: nil = omit and preserve, so a client that does
+					// not manage the override leaves one set in the UI alone.
+					f.OmitEmpty = true
+					f.IsPointer = true
 				case "Enabled":
 					// The default LAN is stored without an enabled key, and the
 					// controller treats it as enabled. A plain bool reads that

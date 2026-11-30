@@ -1044,6 +1044,81 @@ func TestMarshalNetworkUserVPNWireGuardIPv6(t *testing.T) {
 	checkJSONFields(t, data, []string{"ip_subnet"}, []string{"ipv6_subnet"})
 }
 
+// A VPN server's "Alternate Address for Clients" reaches the wire with its
+// flag, and a nil flag stays off it, so an update that does not manage the
+// override leaves one set in the UI alone.
+func TestMarshalNetworkUserVPNClientConfigurationRemoteIPOverride(t *testing.T) {
+	const (
+		overrideKey = "vpn_client_configuration_remote_ip_override"
+		enabledKey  = "vpn_client_configuration_remote_ip_override_enabled"
+	)
+	vpnType := "wireguard-server"
+	host := "vpn.example.com"
+	cases := []struct {
+		name        string
+		override    *string
+		enabled     *bool
+		wantPresent map[string]any
+		wantAbsent  []string
+	}{
+		{
+			name:        "set",
+			override:    &host,
+			enabled:     boolPtr(true),
+			wantPresent: map[string]any{overrideKey: host, enabledKey: true},
+		},
+		{
+			name:        "disabled",
+			enabled:     boolPtr(false),
+			wantPresent: map[string]any{enabledKey: false},
+			wantAbsent:  []string{overrideKey},
+		},
+		{
+			name:       "unmanaged",
+			wantAbsent: []string{overrideKey, enabledKey},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			data, err := json.Marshal(&Network{
+				ID:                                     "x",
+				Purpose:                                PurposeUserVPN,
+				VPNType:                                &vpnType,
+				VPNClientConfigurationRemoteIPOverride: tc.override,
+				VPNClientConfigurationRemoteIPOverrideEnabled: tc.enabled,
+			})
+			if err != nil {
+				t.Fatalf("marshal: %v", err)
+			}
+			var got map[string]any
+			if err := json.Unmarshal(data, &got); err != nil {
+				t.Fatalf("unmarshal: %v", err)
+			}
+			for key, want := range tc.wantPresent {
+				if got[key] != want {
+					t.Errorf("%s = %v, want %v", key, got[key], want)
+				}
+			}
+			checkJSONFields(t, data, nil, tc.wantAbsent)
+		})
+	}
+
+	// Decoding keeps an absent flag apart from false.
+	for doc, want := range map[string]*bool{
+		`{"purpose":"remote-user-vpn"}`:                            nil,
+		`{"purpose":"remote-user-vpn","` + enabledKey + `":false}`: boolPtr(false),
+		`{"purpose":"remote-user-vpn","` + enabledKey + `":true}`:  boolPtr(true),
+	} {
+		var n Network
+		if err := json.Unmarshal([]byte(doc), &n); err != nil {
+			t.Fatalf("unmarshal %s: %v", doc, err)
+		}
+		if !reflect.DeepEqual(n.VPNClientConfigurationRemoteIPOverrideEnabled, want) {
+			t.Errorf("%s: flag = %v, want %v", doc, n.VPNClientConfigurationRemoteIPOverrideEnabled, want)
+		}
+	}
+}
+
 func TestMarshalNetworkSiteVPNDynamicSubnets(t *testing.T) {
 	t.Run("remote_vpn_dynamic_subnets_enabled is carried verbatim", func(t *testing.T) {
 		// remote_vpn_dynamic_subnets_enabled is a boolean on the API: the controller stores whatever

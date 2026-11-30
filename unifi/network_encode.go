@@ -863,7 +863,12 @@ func (n *Network) marshalUserVPN() ([]byte, error) {
 		WireguardLocalWANIP                    *string `json:"wireguard_local_wan_ip,omitempty"`
 		LocalPort                              *int64  `json:"local_port,omitempty"`
 		WireguardInterfaceBindingModeIPVersion *string `json:"wireguard_interface_binding_mode_ip_version,omitempty"`
-		VPNClientConfigurationRemoteIPOverride *string `json:"vpn_client_configuration_remote_ip_override,omitempty"`
+
+		// "Alternate Address for Clients": with the flag set, the client
+		// configurations the controller generates carry the override in place
+		// of the WAN IP. A nil flag leaves the controller's value alone.
+		VPNClientConfigurationRemoteIPOverride        *string `json:"vpn_client_configuration_remote_ip_override,omitempty"`
+		VPNClientConfigurationRemoteIPOverrideEnabled *bool   `json:"vpn_client_configuration_remote_ip_override_enabled,omitempty"`
 
 		// L2TP Server Configuration
 		L2TpInterface        *string `json:"l2tp_interface,omitempty"`
@@ -922,7 +927,9 @@ func (n *Network) marshalUserVPN() ([]byte, error) {
 		WireguardLocalWANIP:                    n.WireguardLocalWANIP,
 		LocalPort:                              n.LocalPort,
 		WireguardInterfaceBindingModeIPVersion: n.WireguardInterfaceBindingModeIPVersion,
-		VPNClientConfigurationRemoteIPOverride: n.VPNClientConfigurationRemoteIPOverride,
+
+		VPNClientConfigurationRemoteIPOverride:        n.VPNClientConfigurationRemoteIPOverride,
+		VPNClientConfigurationRemoteIPOverrideEnabled: n.VPNClientConfigurationRemoteIPOverrideEnabled,
 
 		// L2TP Server Configuration
 		L2TpInterface:        n.L2TpInterface,
