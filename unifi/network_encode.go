@@ -520,6 +520,8 @@ func (n *Network) marshalWAN() ([]byte, error) {
 
 		WANDNS1              *string `json:"wan_dns1,omitempty"`
 		WANDNS2              *string `json:"wan_dns2,omitempty"`
+		WANDNS3              *string `json:"wan_dns3,omitempty"`
+		WANDNS4              *string `json:"wan_dns4,omitempty"`
 		WANDNSPreference     *string `json:"wan_dns_preference,omitempty"`
 		WANIPV6DNS1          *string `json:"wan_ipv6_dns1,omitempty"`
 		WANIPV6DNS2          *string `json:"wan_ipv6_dns2,omitempty"`
@@ -599,6 +601,8 @@ func (n *Network) marshalWAN() ([]byte, error) {
 		WANPassword:          n.WANPassword,
 		WANDNS1:              n.WANDNS1,
 		WANDNS2:              n.WANDNS2,
+		WANDNS3:              n.WANDNS3,
+		WANDNS4:              n.WANDNS4,
 		WANDNSPreference:     n.WANDNSPreference,
 		WANIPV6DNS1:          n.WANIPV6DNS1,
 		WANIPV6DNS2:          n.WANIPV6DNS2,
