@@ -1227,3 +1227,117 @@ func TestMarshalNetworkWANIGMPProxyDownstream(t *testing.T) {
 		})
 	}
 }
+
+// TestMarshalNetworkSiteVPNLocalSubnets pins the local networks of a policy
+// based site-to-site tunnel. marshalSiteVPN used to drop all three fields, so
+// the controller never stored them.
+func TestMarshalNetworkSiteVPNLocalSubnets(t *testing.T) {
+	marshal := func(t *testing.T, n *Network) map[string]any {
+		t.Helper()
+		data, err := json.Marshal(n)
+		if err != nil {
+			t.Fatalf("marshal: %v", err)
+		}
+		var result map[string]any
+		if err := json.Unmarshal(data, &result); err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+		return result
+	}
+	base := func() *Network {
+		return &Network{
+			ID:      "507f1f77bcf86cd799439011",
+			Purpose: PurposeSiteVPN,
+			Enabled: boolPtr(true),
+		}
+	}
+	keys := []string{"local_vpn_subnets_mode", "local_vpn_networkconf_ids", "local_vpn_subnets"}
+
+	t.Run("unset fields are absent", func(t *testing.T) {
+		result := marshal(t, base())
+		for _, k := range keys {
+			if _, ok := result[k]; ok {
+				t.Errorf("%s present in payload, want absent: %v", k, result[k])
+			}
+		}
+	})
+
+	t.Run("all", func(t *testing.T) {
+		n := base()
+		n.LocalVPNSubnetsMode = Ptr("all")
+		result := marshal(t, n)
+		if result["local_vpn_subnets_mode"] != "all" {
+			t.Errorf("local_vpn_subnets_mode = %v, want all", result["local_vpn_subnets_mode"])
+		}
+		for _, k := range keys[1:] {
+			if _, ok := result[k]; ok {
+				t.Errorf("%s present in payload, want absent", k)
+			}
+		}
+	})
+
+	t.Run("selected_networks", func(t *testing.T) {
+		n := base()
+		n.LocalVPNSubnetsMode = Ptr("selected_networks")
+		n.LocalVPNNetworkIDs = []string{"5f1a0000000000000000aaaa", "5f1a0000000000000000bbbb"}
+		result := marshal(t, n)
+		if result["local_vpn_subnets_mode"] != "selected_networks" {
+			t.Errorf("local_vpn_subnets_mode = %v, want selected_networks", result["local_vpn_subnets_mode"])
+		}
+		want := []any{"5f1a0000000000000000aaaa", "5f1a0000000000000000bbbb"}
+		if !reflect.DeepEqual(result["local_vpn_networkconf_ids"], want) {
+			t.Errorf("local_vpn_networkconf_ids = %v, want %v", result["local_vpn_networkconf_ids"], want)
+		}
+		if _, ok := result["local_vpn_subnets"]; ok {
+			t.Error("local_vpn_subnets present in payload, want absent")
+		}
+	})
+
+	t.Run("custom", func(t *testing.T) {
+		n := base()
+		n.LocalVPNSubnetsMode = Ptr("custom")
+		n.LocalVPNSubnets = []string{"192.0.2.0/24", "198.51.100.0/24"}
+		result := marshal(t, n)
+		if result["local_vpn_subnets_mode"] != "custom" {
+			t.Errorf("local_vpn_subnets_mode = %v, want custom", result["local_vpn_subnets_mode"])
+		}
+		want := []any{"192.0.2.0/24", "198.51.100.0/24"}
+		if !reflect.DeepEqual(result["local_vpn_subnets"], want) {
+			t.Errorf("local_vpn_subnets = %v, want %v", result["local_vpn_subnets"], want)
+		}
+		if _, ok := result["local_vpn_networkconf_ids"]; ok {
+			t.Error("local_vpn_networkconf_ids present in payload, want absent")
+		}
+	})
+
+	t.Run("explicit empty lists are sent", func(t *testing.T) {
+		n := base()
+		n.LocalVPNNetworkIDs = []string{}
+		n.LocalVPNSubnets = []string{}
+		result := marshal(t, n)
+		for _, k := range keys[1:] {
+			got, ok := result[k].([]any)
+			if !ok || len(got) != 0 {
+				t.Errorf("%s = %v, want []", k, result[k])
+			}
+		}
+	})
+
+	t.Run("diff carries the change", func(t *testing.T) {
+		prior := base()
+		target := base()
+		target.LocalVPNSubnetsMode = Ptr("custom")
+		target.LocalVPNSubnets = []string{"192.0.2.0/24"}
+		patch, err := Diff(prior, target, DiffOptions{})
+		if err != nil {
+			t.Fatalf("Diff: %v", err)
+		}
+		want := map[string]any{
+			"local_vpn_subnets_mode": "custom",
+			"local_vpn_subnets":      []any{"192.0.2.0/24"},
+		}
+		if !reflect.DeepEqual(patch, want) {
+			t.Errorf("patch = %v, want %v", patch, want)
+		}
+	})
+}
