@@ -1185,6 +1185,69 @@ func TestMarshalNetworkWANInterfaceMTU(t *testing.T) {
 	}
 }
 
+// TestMarshalNetworkWANStaticAddress pins the static address fields of the WAN
+// payload. marshalWAN previously dropped wan_ip, wan_netmask and wan_gateway,
+// so a static WAN could be read but never created or updated. They travel when
+// set and stay off the wire when nil, so a write that does not manage them
+// keeps the address the controller holds.
+func TestMarshalNetworkWANStaticAddress(t *testing.T) {
+	keys := []string{"wan_ip", "wan_netmask", "wan_gateway"}
+	marshal := func(t *testing.T, network *Network) map[string]any {
+		t.Helper()
+		data, err := json.Marshal(network)
+		if err != nil {
+			t.Fatalf("marshal: %v", err)
+		}
+		var result map[string]any
+		if err := json.Unmarshal(data, &result); err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+		return result
+	}
+
+	t.Run("unset stays off the wire", func(t *testing.T) {
+		result := marshal(t, &Network{ID: "x", Purpose: PurposeWAN, WANType: Ptr("static")})
+		for _, key := range keys {
+			if got, present := result[key]; present {
+				t.Errorf("unset %s must stay off the wire, got %v", key, got)
+			}
+		}
+	})
+
+	t.Run("static address travels", func(t *testing.T) {
+		want := []string{"203.0.113.2", "255.255.255.0", "203.0.113.1"}
+		result := marshal(t, &Network{
+			ID:         "x",
+			Purpose:    PurposeWAN,
+			WANType:    Ptr("static"),
+			WANIP:      Ptr(want[0]),
+			WANNetmask: Ptr(want[1]),
+			WANGateway: Ptr(want[2]),
+		})
+		for i, key := range keys {
+			if result[key] != want[i] {
+				t.Errorf("%s = %v, want %s", key, result[key], want[i])
+			}
+		}
+	})
+
+	t.Run("decodes from the controller", func(t *testing.T) {
+		var network Network
+		err := json.Unmarshal([]byte(`{
+			"_id": "x", "purpose": "wan", "wan_type": "static",
+			"wan_ip": "203.0.113.2", "wan_netmask": "255.255.255.0", "wan_gateway": "203.0.113.1"
+		}`), &network)
+		if err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+		if network.WANIP == nil || *network.WANIP != "203.0.113.2" ||
+			network.WANNetmask == nil || *network.WANNetmask != "255.255.255.0" ||
+			network.WANGateway == nil || *network.WANGateway != "203.0.113.1" {
+			t.Errorf("got ip=%v netmask=%v gateway=%v", network.WANIP, network.WANNetmask, network.WANGateway)
+		}
+	})
+}
+
 // TestMarshalNetworkWANIGMPProxyDownstream pins the tri-state contract for
 // igmp_proxy_downstream_networkconf_ids, which marshalWAN previously dropped:
 // nil stays off the wire, a list travels, and an empty list is sent as [].
