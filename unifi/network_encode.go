@@ -508,6 +508,12 @@ func (n *Network) marshalWAN() ([]byte, error) {
 		WANTypeV6       *string `json:"wan_type_v6,omitempty"`
 		WANNetworkGroup *string `json:"wan_networkgroup,omitempty"`
 
+		// Static address fields: omitted when nil so a write that does not
+		// manage them keeps the address the controller holds.
+		WANIP      *string `json:"wan_ip,omitempty"`
+		WANNetmask *string `json:"wan_netmask,omitempty"`
+		WANGateway *string `json:"wan_gateway,omitempty"`
+
 		// VLAN fields
 		WANVLANEnabled bool   `json:"wan_vlan_enabled"`
 		WANVLAN        *int64 `json:"wan_vlan,omitempty"`
@@ -594,6 +600,11 @@ func (n *Network) marshalWAN() ([]byte, error) {
 		WANType:         n.WANType,
 		WANTypeV6:       n.WANTypeV6,
 		WANNetworkGroup: n.WANNetworkGroup,
+
+		// Static address fields
+		WANIP:      n.WANIP,
+		WANNetmask: n.WANNetmask,
+		WANGateway: n.WANGateway,
 
 		// VLAN fields
 		WANVLANEnabled: n.WANVLANEnabled,

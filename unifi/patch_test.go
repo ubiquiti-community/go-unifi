@@ -185,6 +185,32 @@ func TestDiff_WANInterfaceMTU(t *testing.T) {
 	}
 }
 
+// TestDiff_WANStaticAddress checks that a change to the static address of a
+// WAN reaches a sparse PUT, and that an unchanged address stays out of it.
+func TestDiff_WANStaticAddress(t *testing.T) {
+	prior := Network{
+		ID:         "wan1",
+		Name:       Ptr("WAN"),
+		Purpose:    PurposeWAN,
+		WANType:    Ptr("static"),
+		WANIP:      Ptr("203.0.113.2"),
+		WANNetmask: Ptr("255.255.255.0"),
+		WANGateway: Ptr("203.0.113.1"),
+	}
+
+	target := prior
+	target.WANIP = Ptr("203.0.113.5")
+	target.WANGateway = Ptr("203.0.113.4")
+	patch, err := Diff(&prior, &target, DiffOptions{})
+	if err != nil {
+		t.Fatalf("Diff: %v", err)
+	}
+	want := map[string]any{"wan_ip": "203.0.113.5", "wan_gateway": "203.0.113.4"}
+	if !reflect.DeepEqual(patch, want) {
+		t.Errorf("patch = %v, want %v", patch, want)
+	}
+}
+
 const (
 	patchTestWLANPath = "/proxy/network/api/s/default/rest/wlanconf/wlan1"
 	patchTestLANPath  = "/proxy/network/api/s/default/rest/networkconf/lan1"
