@@ -638,6 +638,15 @@ func main() {
 					// clearing DNS configured out of band.
 					f.OmitEmpty = true
 					f.IsPointer = true
+				case "WANDNS3", "WANDNS4":
+					// The third and fourth WAN DNS servers. The spec still
+					// carries the IPv4 regex on all four slots, so only 1/2
+					// were pinned above. Give 3/4 the same tri-state pointer
+					// contract: nil omits the key so a write that does not
+					// manage them keeps the controller's servers, a pointer
+					// sets the slot and a pointer to "" clears it.
+					f.OmitEmpty = true
+					f.IsPointer = true
 				case "WANUsername", "WANPassword":
 					// PPPoE credentials. Same tri-state contract as the DNS
 					// slots: nil omits the key so an update that does not

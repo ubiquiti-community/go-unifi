@@ -397,6 +397,98 @@ func TestMarshalNetworkWANPPPoECredentials(t *testing.T) {
 	})
 }
 
+// TestMarshalNetworkWANDNSServers pins the tri-state contract for the four
+// IPv4 WAN DNS slots. wan_dns3 and wan_dns4 were absent from the WAN payload,
+// so a third or fourth server could be read but never written. They must
+// travel when set and stay off the wire when not, so a write that manages
+// only the first two servers keeps the others the controller holds.
+func TestMarshalNetworkWANDNSServers(t *testing.T) {
+	keys := []string{"wan_dns1", "wan_dns2", "wan_dns3", "wan_dns4"}
+	marshal := func(t *testing.T, network *Network) map[string]any {
+		t.Helper()
+		data, err := json.Marshal(network)
+		if err != nil {
+			t.Fatalf("marshal: %v", err)
+		}
+		var result map[string]any
+		if err := json.Unmarshal(data, &result); err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+		return result
+	}
+
+	t.Run("unset stays off the wire", func(t *testing.T) {
+		result := marshal(t, &Network{
+			ID:      "507f1f77bcf86cd799439011",
+			Purpose: PurposeWAN,
+			Enabled: boolPtr(true),
+		})
+		for _, key := range keys {
+			if _, present := result[key]; present {
+				t.Errorf("unset %s must stay off the wire, got %v", key, result[key])
+			}
+		}
+	})
+
+	t.Run("four servers travel", func(t *testing.T) {
+		want := []string{"192.0.2.1", "192.0.2.2", "192.0.2.3", "192.0.2.4"}
+		result := marshal(t, &Network{
+			ID:               "507f1f77bcf86cd799439011",
+			Purpose:          PurposeWAN,
+			Enabled:          boolPtr(true),
+			WANDNSPreference: strPtr("manual"),
+			WANDNS1:          strPtr(want[0]),
+			WANDNS2:          strPtr(want[1]),
+			WANDNS3:          strPtr(want[2]),
+			WANDNS4:          strPtr(want[3]),
+		})
+		for i, key := range keys {
+			if result[key] != want[i] {
+				t.Errorf("%s = %v, want %s", key, result[key], want[i])
+			}
+		}
+	})
+
+	t.Run("an explicitly empty slot can still clear it", func(t *testing.T) {
+		result := marshal(t, &Network{
+			ID:      "507f1f77bcf86cd799439011",
+			Purpose: PurposeWAN,
+			Enabled: boolPtr(true),
+			WANDNS3: strPtr(""),
+		})
+		// omitempty on a *string only drops a nil pointer, not a pointer to "".
+		got, present := result["wan_dns3"]
+		if !present || got != "" {
+			t.Errorf(`wan_dns3 = %v (present=%v), want an explicit ""`, got, present)
+		}
+		if _, present := result["wan_dns4"]; present {
+			t.Errorf("unset wan_dns4 must stay off the wire, got %v", result["wan_dns4"])
+		}
+	})
+
+	t.Run("the controller's servers decode into all four slots", func(t *testing.T) {
+		var network Network
+		err := json.Unmarshal([]byte(`{
+			"_id": "507f1f77bcf86cd799439011",
+			"purpose": "wan",
+			"wan_dns_preference": "manual",
+			"wan_dns1": "192.0.2.1",
+			"wan_dns2": "192.0.2.2",
+			"wan_dns3": "192.0.2.3",
+			"wan_dns4": ""
+		}`), &network)
+		if err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+		if network.WANDNS3 == nil || *network.WANDNS3 != "192.0.2.3" {
+			t.Errorf("WANDNS3 = %v, want 192.0.2.3", network.WANDNS3)
+		}
+		if network.WANDNS4 == nil || *network.WANDNS4 != "" {
+			t.Errorf(`WANDNS4 = %v, want a pointer to ""`, network.WANDNS4)
+		}
+	})
+}
+
 // TestMarshalNetworkSiteVPNIKEIdentifiers pins the IKE identifier contract.
 // marshalSiteVPN previously carried none of these fields, so they could not be
 // managed at all; now that they travel, an unset identifier must stay off the
