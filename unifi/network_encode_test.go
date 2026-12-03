@@ -1571,6 +1571,7 @@ func TestMarshalNetworkSiteVPNLocalSubnets(t *testing.T) {
 			t.Errorf("patch = %v, want %v", patch, want)
 		}
 	})
+}
 
 // TestMarshalNetworkUPnPLanEnabled guards that the corporate and guest
 // marshalers send upnp_lan_enabled, the per-network UPnP opt-in. Both curate
