@@ -726,6 +726,14 @@ func (n *Network) marshalSiteVPN() ([]byte, error) {
 		RemoteVPNSubnets  []string `json:"remote_vpn_subnets"`
 		RemoteSiteSubnets []string `json:"remote_site_subnets,omitempty"`
 		RouteDistance     *int64   `json:"route_distance,omitempty"`
+
+		// Local networks of a policy based tunnel: all, selected_networks
+		// (network ids) or custom (CIDRs). A nil list is left off the wire so
+		// an adopted tunnel keeps the controller value; an empty one is sent
+		// as [].
+		LocalVPNSubnetsMode *string   `json:"local_vpn_subnets_mode,omitempty"`
+		LocalVPNNetworkIDs  *[]string `json:"local_vpn_networkconf_ids,omitempty"`
+		LocalVPNSubnets     *[]string `json:"local_vpn_subnets,omitempty"`
 	}{
 		ID:       n.ID,
 		SiteID:   n.SiteID,
@@ -771,6 +779,10 @@ func (n *Network) marshalSiteVPN() ([]byte, error) {
 		RemoteVPNSubnets:  orEmptySlice(n.RemoteVPNSubnets),
 		RemoteSiteSubnets: n.RemoteSiteSubnets,
 		RouteDistance:     n.RouteDistance,
+
+		LocalVPNSubnetsMode: n.LocalVPNSubnetsMode,
+		LocalVPNNetworkIDs:  sliceOrOmit(n.LocalVPNNetworkIDs),
+		LocalVPNSubnets:     sliceOrOmit(n.LocalVPNSubnets),
 	})
 }
 
