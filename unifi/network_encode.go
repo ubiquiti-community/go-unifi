@@ -75,6 +75,7 @@ func (n *Network) marshalCorporate() ([]byte, error) {
 		FirewallZoneID          *string                         `json:"firewall_zone_id,omitempty"`
 		SettingPreference       *string                         `json:"setting_preference,omitempty"`
 		IGMPSnooping            bool                            `json:"igmp_snooping"`
+		UPnPLanEnabled          bool                            `json:"upnp_lan_enabled"`
 		DHCPguardEnabled        bool                            `json:"dhcpguard_enabled"`
 		DHCPDIP1                string                          `json:"dhcpd_ip_1"`
 		DHCPDIP2                string                          `json:"dhcpd_ip_2"`
@@ -166,6 +167,7 @@ func (n *Network) marshalCorporate() ([]byte, error) {
 		FirewallZoneID:          n.FirewallZoneID,
 		SettingPreference:       valueOrDefault(n.SettingPreference, "auto"),
 		IGMPSnooping:            n.IGMPSnooping,
+		UPnPLanEnabled:          n.UPnPLanEnabled,
 		DHCPguardEnabled:        n.DHCPguardEnabled,
 		DHCPDIP1:                n.DHCPDIP1,
 		DHCPDIP2:                n.DHCPDIP2,
@@ -323,6 +325,7 @@ func (n *Network) marshalGuest() ([]byte, error) {
 		FirewallZoneID          *string                         `json:"firewall_zone_id,omitempty"`
 		SettingPreference       *string                         `json:"setting_preference,omitempty"`
 		IGMPSnooping            bool                            `json:"igmp_snooping"`
+		UPnPLanEnabled          bool                            `json:"upnp_lan_enabled"`
 		DHCPguardEnabled        bool                            `json:"dhcpguard_enabled"`
 		DHCPDIP1                string                          `json:"dhcpd_ip_1"`
 		DHCPDIP2                string                          `json:"dhcpd_ip_2"`
@@ -414,6 +417,7 @@ func (n *Network) marshalGuest() ([]byte, error) {
 		FirewallZoneID:          n.FirewallZoneID,
 		SettingPreference:       valueOrDefault(n.SettingPreference, "auto"),
 		IGMPSnooping:            n.IGMPSnooping,
+		UPnPLanEnabled:          n.UPnPLanEnabled,
 		DHCPguardEnabled:        n.DHCPguardEnabled,
 		DHCPDIP1:                n.DHCPDIP1,
 		DHCPDIP2:                n.DHCPDIP2,
@@ -504,6 +508,12 @@ func (n *Network) marshalWAN() ([]byte, error) {
 		WANTypeV6       *string `json:"wan_type_v6,omitempty"`
 		WANNetworkGroup *string `json:"wan_networkgroup,omitempty"`
 
+		// Static address fields: omitted when nil so a write that does not
+		// manage them keeps the address the controller holds.
+		WANIP      *string `json:"wan_ip,omitempty"`
+		WANNetmask *string `json:"wan_netmask,omitempty"`
+		WANGateway *string `json:"wan_gateway,omitempty"`
+
 		// VLAN fields
 		WANVLANEnabled bool   `json:"wan_vlan_enabled"`
 		WANVLAN        *int64 `json:"wan_vlan,omitempty"`
@@ -520,6 +530,8 @@ func (n *Network) marshalWAN() ([]byte, error) {
 
 		WANDNS1              *string `json:"wan_dns1,omitempty"`
 		WANDNS2              *string `json:"wan_dns2,omitempty"`
+		WANDNS3              *string `json:"wan_dns3,omitempty"`
+		WANDNS4              *string `json:"wan_dns4,omitempty"`
 		WANDNSPreference     *string `json:"wan_dns_preference,omitempty"`
 		WANIPV6DNS1          *string `json:"wan_ipv6_dns1,omitempty"`
 		WANIPV6DNS2          *string `json:"wan_ipv6_dns2,omitempty"`
@@ -569,6 +581,9 @@ func (n *Network) marshalWAN() ([]byte, error) {
 
 		// Provider capabilities
 		WANProviderCapabilities *NetworkWANProviderCapabilities `json:"wan_provider_capabilities,omitempty"`
+
+		// WAN SLA profile (v2 wan-slas) deciding whether the WAN is usable.
+		WANSla *string `json:"wan_sla,omitempty"`
 	}{
 		ID:       n.ID,
 		SiteID:   n.SiteID,
@@ -586,6 +601,11 @@ func (n *Network) marshalWAN() ([]byte, error) {
 		WANTypeV6:       n.WANTypeV6,
 		WANNetworkGroup: n.WANNetworkGroup,
 
+		// Static address fields
+		WANIP:      n.WANIP,
+		WANNetmask: n.WANNetmask,
+		WANGateway: n.WANGateway,
+
 		// VLAN fields
 		WANVLANEnabled: n.WANVLANEnabled,
 		WANVLAN:        n.WANVLAN,
@@ -599,6 +619,8 @@ func (n *Network) marshalWAN() ([]byte, error) {
 		WANPassword:          n.WANPassword,
 		WANDNS1:              n.WANDNS1,
 		WANDNS2:              n.WANDNS2,
+		WANDNS3:              n.WANDNS3,
+		WANDNS4:              n.WANDNS4,
 		WANDNSPreference:     n.WANDNSPreference,
 		WANIPV6DNS1:          n.WANIPV6DNS1,
 		WANIPV6DNS2:          n.WANIPV6DNS2,
@@ -645,6 +667,8 @@ func (n *Network) marshalWAN() ([]byte, error) {
 
 		// Provider capabilities
 		WANProviderCapabilities: n.WANProviderCapabilities,
+
+		WANSla: n.WANSla,
 	})
 }
 
@@ -875,7 +899,12 @@ func (n *Network) marshalUserVPN() ([]byte, error) {
 		WireguardLocalWANIP                    *string `json:"wireguard_local_wan_ip,omitempty"`
 		LocalPort                              *int64  `json:"local_port,omitempty"`
 		WireguardInterfaceBindingModeIPVersion *string `json:"wireguard_interface_binding_mode_ip_version,omitempty"`
-		VPNClientConfigurationRemoteIPOverride *string `json:"vpn_client_configuration_remote_ip_override,omitempty"`
+
+		// "Alternate Address for Clients": with the flag set, the client
+		// configurations the controller generates carry the override in place
+		// of the WAN IP. A nil flag leaves the controller's value alone.
+		VPNClientConfigurationRemoteIPOverride        *string `json:"vpn_client_configuration_remote_ip_override,omitempty"`
+		VPNClientConfigurationRemoteIPOverrideEnabled *bool   `json:"vpn_client_configuration_remote_ip_override_enabled,omitempty"`
 
 		// L2TP Server Configuration
 		L2TpInterface        *string `json:"l2tp_interface,omitempty"`
@@ -934,7 +963,9 @@ func (n *Network) marshalUserVPN() ([]byte, error) {
 		WireguardLocalWANIP:                    n.WireguardLocalWANIP,
 		LocalPort:                              n.LocalPort,
 		WireguardInterfaceBindingModeIPVersion: n.WireguardInterfaceBindingModeIPVersion,
-		VPNClientConfigurationRemoteIPOverride: n.VPNClientConfigurationRemoteIPOverride,
+
+		VPNClientConfigurationRemoteIPOverride:        n.VPNClientConfigurationRemoteIPOverride,
+		VPNClientConfigurationRemoteIPOverrideEnabled: n.VPNClientConfigurationRemoteIPOverrideEnabled,
 
 		// L2TP Server Configuration
 		L2TpInterface:        n.L2TpInterface,

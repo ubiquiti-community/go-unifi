@@ -2,6 +2,7 @@ package unifi
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"testing"
 )
@@ -392,6 +393,98 @@ func TestMarshalNetworkWANPPPoECredentials(t *testing.T) {
 		got, present := result["wan_username"]
 		if !present || got != "" {
 			t.Errorf(`wan_username = %v (present=%v), want an explicit ""`, got, present)
+		}
+	})
+}
+
+// TestMarshalNetworkWANDNSServers pins the tri-state contract for the four
+// IPv4 WAN DNS slots. wan_dns3 and wan_dns4 were absent from the WAN payload,
+// so a third or fourth server could be read but never written. They must
+// travel when set and stay off the wire when not, so a write that manages
+// only the first two servers keeps the others the controller holds.
+func TestMarshalNetworkWANDNSServers(t *testing.T) {
+	keys := []string{"wan_dns1", "wan_dns2", "wan_dns3", "wan_dns4"}
+	marshal := func(t *testing.T, network *Network) map[string]any {
+		t.Helper()
+		data, err := json.Marshal(network)
+		if err != nil {
+			t.Fatalf("marshal: %v", err)
+		}
+		var result map[string]any
+		if err := json.Unmarshal(data, &result); err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+		return result
+	}
+
+	t.Run("unset stays off the wire", func(t *testing.T) {
+		result := marshal(t, &Network{
+			ID:      "507f1f77bcf86cd799439011",
+			Purpose: PurposeWAN,
+			Enabled: boolPtr(true),
+		})
+		for _, key := range keys {
+			if _, present := result[key]; present {
+				t.Errorf("unset %s must stay off the wire, got %v", key, result[key])
+			}
+		}
+	})
+
+	t.Run("four servers travel", func(t *testing.T) {
+		want := []string{"192.0.2.1", "192.0.2.2", "192.0.2.3", "192.0.2.4"}
+		result := marshal(t, &Network{
+			ID:               "507f1f77bcf86cd799439011",
+			Purpose:          PurposeWAN,
+			Enabled:          boolPtr(true),
+			WANDNSPreference: strPtr("manual"),
+			WANDNS1:          strPtr(want[0]),
+			WANDNS2:          strPtr(want[1]),
+			WANDNS3:          strPtr(want[2]),
+			WANDNS4:          strPtr(want[3]),
+		})
+		for i, key := range keys {
+			if result[key] != want[i] {
+				t.Errorf("%s = %v, want %s", key, result[key], want[i])
+			}
+		}
+	})
+
+	t.Run("an explicitly empty slot can still clear it", func(t *testing.T) {
+		result := marshal(t, &Network{
+			ID:      "507f1f77bcf86cd799439011",
+			Purpose: PurposeWAN,
+			Enabled: boolPtr(true),
+			WANDNS3: strPtr(""),
+		})
+		// omitempty on a *string only drops a nil pointer, not a pointer to "".
+		got, present := result["wan_dns3"]
+		if !present || got != "" {
+			t.Errorf(`wan_dns3 = %v (present=%v), want an explicit ""`, got, present)
+		}
+		if _, present := result["wan_dns4"]; present {
+			t.Errorf("unset wan_dns4 must stay off the wire, got %v", result["wan_dns4"])
+		}
+	})
+
+	t.Run("the controller's servers decode into all four slots", func(t *testing.T) {
+		var network Network
+		err := json.Unmarshal([]byte(`{
+			"_id": "507f1f77bcf86cd799439011",
+			"purpose": "wan",
+			"wan_dns_preference": "manual",
+			"wan_dns1": "192.0.2.1",
+			"wan_dns2": "192.0.2.2",
+			"wan_dns3": "192.0.2.3",
+			"wan_dns4": ""
+		}`), &network)
+		if err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+		if network.WANDNS3 == nil || *network.WANDNS3 != "192.0.2.3" {
+			t.Errorf("WANDNS3 = %v, want 192.0.2.3", network.WANDNS3)
+		}
+		if network.WANDNS4 == nil || *network.WANDNS4 != "" {
+			t.Errorf(`WANDNS4 = %v, want a pointer to ""`, network.WANDNS4)
 		}
 	})
 }
@@ -1044,6 +1137,81 @@ func TestMarshalNetworkUserVPNWireGuardIPv6(t *testing.T) {
 	checkJSONFields(t, data, []string{"ip_subnet"}, []string{"ipv6_subnet"})
 }
 
+// A VPN server's "Alternate Address for Clients" reaches the wire with its
+// flag, and a nil flag stays off it, so an update that does not manage the
+// override leaves one set in the UI alone.
+func TestMarshalNetworkUserVPNClientConfigurationRemoteIPOverride(t *testing.T) {
+	const (
+		overrideKey = "vpn_client_configuration_remote_ip_override"
+		enabledKey  = "vpn_client_configuration_remote_ip_override_enabled"
+	)
+	vpnType := "wireguard-server"
+	host := "vpn.example.com"
+	cases := []struct {
+		name        string
+		override    *string
+		enabled     *bool
+		wantPresent map[string]any
+		wantAbsent  []string
+	}{
+		{
+			name:        "set",
+			override:    &host,
+			enabled:     boolPtr(true),
+			wantPresent: map[string]any{overrideKey: host, enabledKey: true},
+		},
+		{
+			name:        "disabled",
+			enabled:     boolPtr(false),
+			wantPresent: map[string]any{enabledKey: false},
+			wantAbsent:  []string{overrideKey},
+		},
+		{
+			name:       "unmanaged",
+			wantAbsent: []string{overrideKey, enabledKey},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			data, err := json.Marshal(&Network{
+				ID:                                     "x",
+				Purpose:                                PurposeUserVPN,
+				VPNType:                                &vpnType,
+				VPNClientConfigurationRemoteIPOverride: tc.override,
+				VPNClientConfigurationRemoteIPOverrideEnabled: tc.enabled,
+			})
+			if err != nil {
+				t.Fatalf("marshal: %v", err)
+			}
+			var got map[string]any
+			if err := json.Unmarshal(data, &got); err != nil {
+				t.Fatalf("unmarshal: %v", err)
+			}
+			for key, want := range tc.wantPresent {
+				if got[key] != want {
+					t.Errorf("%s = %v, want %v", key, got[key], want)
+				}
+			}
+			checkJSONFields(t, data, nil, tc.wantAbsent)
+		})
+	}
+
+	// Decoding keeps an absent flag apart from false.
+	for doc, want := range map[string]*bool{
+		`{"purpose":"remote-user-vpn"}`:                            nil,
+		`{"purpose":"remote-user-vpn","` + enabledKey + `":false}`: boolPtr(false),
+		`{"purpose":"remote-user-vpn","` + enabledKey + `":true}`:  boolPtr(true),
+	} {
+		var n Network
+		if err := json.Unmarshal([]byte(doc), &n); err != nil {
+			t.Fatalf("unmarshal %s: %v", doc, err)
+		}
+		if !reflect.DeepEqual(n.VPNClientConfigurationRemoteIPOverrideEnabled, want) {
+			t.Errorf("%s: flag = %v, want %v", doc, n.VPNClientConfigurationRemoteIPOverrideEnabled, want)
+		}
+	}
+}
+
 func TestMarshalNetworkSiteVPNDynamicSubnets(t *testing.T) {
 	t.Run("remote_vpn_dynamic_subnets_enabled is carried verbatim", func(t *testing.T) {
 		// remote_vpn_dynamic_subnets_enabled is a boolean on the API: the controller stores whatever
@@ -1183,6 +1351,69 @@ func TestMarshalNetworkWANInterfaceMTU(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestMarshalNetworkWANStaticAddress pins the static address fields of the WAN
+// payload. marshalWAN previously dropped wan_ip, wan_netmask and wan_gateway,
+// so a static WAN could be read but never created or updated. They travel when
+// set and stay off the wire when nil, so a write that does not manage them
+// keeps the address the controller holds.
+func TestMarshalNetworkWANStaticAddress(t *testing.T) {
+	keys := []string{"wan_ip", "wan_netmask", "wan_gateway"}
+	marshal := func(t *testing.T, network *Network) map[string]any {
+		t.Helper()
+		data, err := json.Marshal(network)
+		if err != nil {
+			t.Fatalf("marshal: %v", err)
+		}
+		var result map[string]any
+		if err := json.Unmarshal(data, &result); err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+		return result
+	}
+
+	t.Run("unset stays off the wire", func(t *testing.T) {
+		result := marshal(t, &Network{ID: "x", Purpose: PurposeWAN, WANType: Ptr("static")})
+		for _, key := range keys {
+			if got, present := result[key]; present {
+				t.Errorf("unset %s must stay off the wire, got %v", key, got)
+			}
+		}
+	})
+
+	t.Run("static address travels", func(t *testing.T) {
+		want := []string{"203.0.113.2", "255.255.255.0", "203.0.113.1"}
+		result := marshal(t, &Network{
+			ID:         "x",
+			Purpose:    PurposeWAN,
+			WANType:    Ptr("static"),
+			WANIP:      Ptr(want[0]),
+			WANNetmask: Ptr(want[1]),
+			WANGateway: Ptr(want[2]),
+		})
+		for i, key := range keys {
+			if result[key] != want[i] {
+				t.Errorf("%s = %v, want %s", key, result[key], want[i])
+			}
+		}
+	})
+
+	t.Run("decodes from the controller", func(t *testing.T) {
+		var network Network
+		err := json.Unmarshal([]byte(`{
+			"_id": "x", "purpose": "wan", "wan_type": "static",
+			"wan_ip": "203.0.113.2", "wan_netmask": "255.255.255.0", "wan_gateway": "203.0.113.1"
+		}`), &network)
+		if err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+		if network.WANIP == nil || *network.WANIP != "203.0.113.2" ||
+			network.WANNetmask == nil || *network.WANNetmask != "255.255.255.0" ||
+			network.WANGateway == nil || *network.WANGateway != "203.0.113.1" {
+			t.Errorf("got ip=%v netmask=%v gateway=%v", network.WANIP, network.WANNetmask, network.WANGateway)
+		}
+	})
 }
 
 // TestMarshalNetworkWANIGMPProxyDownstream pins the tri-state contract for
@@ -1340,4 +1571,36 @@ func TestMarshalNetworkSiteVPNLocalSubnets(t *testing.T) {
 			t.Errorf("patch = %v, want %v", patch, want)
 		}
 	})
+
+// TestMarshalNetworkUPnPLanEnabled guards that the corporate and guest
+// marshalers send upnp_lan_enabled, the per-network UPnP opt-in. Both curate
+// a subset of Network and used to leave it out, so it never reached the
+// controller.
+func TestMarshalNetworkUPnPLanEnabled(t *testing.T) {
+	for _, purpose := range []string{PurposeCorporate, PurposeGuest} {
+		for _, want := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s/%t", purpose, want), func(t *testing.T) {
+				data, err := json.Marshal(&Network{
+					ID:             "x",
+					Purpose:        purpose,
+					Enabled:        boolPtr(true),
+					UPnPLanEnabled: want,
+				})
+				if err != nil {
+					t.Fatalf("marshal: %v", err)
+				}
+				var result map[string]any
+				if err := json.Unmarshal(data, &result); err != nil {
+					t.Fatalf("unmarshal: %v", err)
+				}
+				got, ok := result["upnp_lan_enabled"]
+				if !ok {
+					t.Fatalf("upnp_lan_enabled not serialized: %s", data)
+				}
+				if got != want {
+					t.Errorf("upnp_lan_enabled = %#v, want %t", got, want)
+				}
+			})
+		}
+	}
 }

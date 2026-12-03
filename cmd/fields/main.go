@@ -222,6 +222,19 @@ func NewResource(structName string, resourcePath string) *ResourceInfo {
 			// these two keys; the ace.jar field spec predates them.
 			baseType.Fields["EnabledFor"] = NewFieldInfo("EnabledFor", "enabled_for", fields.String, "all|some|none", true, false, false, "")
 			baseType.Fields["EnabledForNetworkIDs"] = NewFieldInfo("EnabledForNetworkIDs", "enabled_for_network_ids", fields.String, "", true, true, false, "")
+		case "SettingIps":
+			// Ad blocking is a site-wide switch plus the networks it applies to.
+			// Network 10.x and 11 controllers store both keys on the ips
+			// setting, but the ace.jar field spec has neither. The switch is a
+			// pointer and the list omitempty, so a caller that never read them
+			// does not send them.
+			adBlocking := NewFieldInfo("AdBlockingConfigurations", "ad_blocking_configurations", "SettingIpsAdBlockingConfigurations", "", true, true, false, "")
+			adBlocking.Fields = map[string]*FieldInfo{
+				"NetworkID": NewFieldInfo("NetworkID", "network_id", fields.String, "", true, false, false, ""),
+			}
+			baseType.Fields["AdBlockingConfigurations"] = adBlocking
+			resource.Types["SettingIpsAdBlockingConfigurations"] = adBlocking
+			baseType.Fields["AdBlockingEnabled"] = NewFieldInfo("AdBlockingEnabled", "ad_blocking_enabled", fields.Bool, "", true, false, true, "")
 		case "SettingRadioAi":
 			// Present on 10.x controllers, absent from the ace.jar field spec.
 			// A pointer so that a controller without the key is not sent false.
@@ -329,6 +342,11 @@ func NewResource(structName string, resourcePath string) *ResourceInfo {
 		// The controller reports the client's most recent IP on /rest/user but
 		// ace.jar has no schema for it; surface it as a read-only field.
 		baseType.Fields["LastIP"] = NewFieldInfo("LastIP", "last_ip", fields.String, "non-generated field", true, false, false, "")
+		// The device type the client was manually set to ("Change Device Type"
+		// in the UI). ace.jar has no schema for it. UniFi Network 11 sends a
+		// numeric string ("3263") where earlier controllers sent a number;
+		// types.Number decodes both. Set it with OverrideClientFingerprint.
+		baseType.Fields["DevIdOverride"] = NewFieldInfo("DevIdOverride", "dev_id_override", fields.Int, "non-generated field", true, false, true, fields.Number)
 	case resource.StructName == "WLAN":
 		// this field removed in v6, retaining for backwards compatibility
 		baseType.Fields["WLANGroupID"] = NewFieldInfo("WLANGroupID", "wlangroup_id", fields.String, "", true, false, false, "")
@@ -620,6 +638,15 @@ func main() {
 					// clearing DNS configured out of band.
 					f.OmitEmpty = true
 					f.IsPointer = true
+				case "WANDNS3", "WANDNS4":
+					// The third and fourth WAN DNS servers. The spec still
+					// carries the IPv4 regex on all four slots, so only 1/2
+					// were pinned above. Give 3/4 the same tri-state pointer
+					// contract: nil omits the key so a write that does not
+					// manage them keeps the controller's servers, a pointer
+					// sets the slot and a pointer to "" clears it.
+					f.OmitEmpty = true
+					f.IsPointer = true
 				case "WANUsername", "WANPassword":
 					// PPPoE credentials. Same tri-state contract as the DNS
 					// slots: nil omits the key so an update that does not
@@ -640,6 +667,14 @@ func main() {
 					// provider-side default, on - behind the operator's back.
 					// Use the same tri-state pointer contract as the DNS slots
 					// above: nil = omit and preserve, pointer = set explicitly.
+					f.OmitEmpty = true
+					f.IsPointer = true
+				case "VPNClientConfigurationRemoteIPOverrideEnabled":
+					// A VPN server's "Alternate Address for Clients": the
+					// address UniFi writes into the client configurations it
+					// generates, in place of the WAN IP. Same tri-state
+					// contract: nil = omit and preserve, so a client that does
+					// not manage the override leaves one set in the UI alone.
 					f.OmitEmpty = true
 					f.IsPointer = true
 				case "Enabled":
@@ -670,13 +705,15 @@ func main() {
 				return nil
 			}
 		case "SettingMgmt":
+			// UniFi Network 11.0.104 sends an SSH key's date as a number; the
+			// type takes a string as well.
 			sshKeyField := NewFieldInfo(resource.StructName+"SSHKeys", "x_ssh_keys", "struct", "", false, false, false, "")
 			sshKeyField.Fields = map[string]*FieldInfo{
 				"name":        NewFieldInfo("Name", "name", fields.String, "", false, false, false, ""),
 				"keyType":     NewFieldInfo("KeyType", "type", fields.String, "", false, false, false, ""),
 				"key":         NewFieldInfo("Key", "key", fields.String, "", false, false, false, ""),
 				"comment":     NewFieldInfo("Comment", "comment", fields.String, "", false, false, false, ""),
-				"date":        NewFieldInfo("Date", "date", fields.String, "", false, false, false, ""),
+				"date":        NewFieldInfo("Date", "date", fields.NumberOrString, "", false, false, false, ""),
 				"fingerprint": NewFieldInfo("Fingerprint", "fingerprint", fields.String, "", false, false, false, ""),
 			}
 			resource.Types[sshKeyField.FieldName] = sshKeyField
@@ -773,6 +810,13 @@ func main() {
 				// retain ld_mode for pre-10.6.109 controllers. A pointer like its
 				// siblings so a nil value is never written.
 				portOverrides.Fields["LdMode"] = NewFieldInfo("LdMode", "ld_mode", fields.Bool, "", true, false, true, "")
+				// lag_idx is the number of a link aggregation group, on its lead
+				// port (op_mode "aggregate"). The field spec does not list it, but
+				// the controller returns it in port_overrides, and an update sends
+				// that array back as a whole. The pattern is not from the spec
+				// either: it only states that groups count from 1, so that an empty
+				// value decodes to nil and not to a group 0.
+				portOverrides.Fields["LagIDX"] = NewFieldInfo("LagIDX", "lag_idx", fields.Int, "[1-9][0-9]*|^$", true, false, true, fields.Number)
 			}
 		}
 

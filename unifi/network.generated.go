@@ -238,7 +238,7 @@ type Network struct {
 	VLANEnabled                                   bool                            `json:"vlan_enabled"`
 	VPNBindingMode                                *string                         `json:"vpn_binding_mode,omitempty"` // static|interface|any
 	VPNClientConfigurationRemoteIPOverride        *string                         `json:"vpn_client_configuration_remote_ip_override,omitempty"`
-	VPNClientConfigurationRemoteIPOverrideEnabled bool                            `json:"vpn_client_configuration_remote_ip_override_enabled"`
+	VPNClientConfigurationRemoteIPOverrideEnabled *bool                           `json:"vpn_client_configuration_remote_ip_override_enabled,omitempty"`
 	VPNClientDefaultRoute                         bool                            `json:"vpn_client_default_route"`
 	VPNClientPullDNS                              bool                            `json:"vpn_client_pull_dns"`
 	VPNProtocol                                   *string                         `json:"vpn_protocol,omitempty"`       // TCP|UDP
@@ -254,8 +254,8 @@ type Network struct {
 	WANDHCPv6PDSizeAuto                           bool                            `json:"wan_dhcpv6_pd_size_auto"`
 	WANDNS1                                       *string                         `json:"wan_dns1,omitempty"`           // ^(([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])$|^$
 	WANDNS2                                       *string                         `json:"wan_dns2,omitempty"`           // ^(([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])$|^$
-	WANDNS3                                       string                          `json:"wan_dns3"`                     // ^(([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])$|^$
-	WANDNS4                                       string                          `json:"wan_dns4"`                     // ^(([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])$|^$
+	WANDNS3                                       *string                         `json:"wan_dns3,omitempty"`           // ^(([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])$|^$
+	WANDNS4                                       *string                         `json:"wan_dns4,omitempty"`           // ^(([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])$|^$
 	WANDNSPreference                              *string                         `json:"wan_dns_preference,omitempty"` // auto|manual
 	WANDsliteRemoteHost                           *string                         `json:"wan_dslite_remote_host,omitempty"`
 	WANDsliteRemoteHostAuto                       bool                            `json:"wan_dslite_remote_host_auto"`

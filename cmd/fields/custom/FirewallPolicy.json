@@ -22,8 +22,14 @@
     "match_opposite_ports": "true|false",
     "match_opposite_networks": "true|false",
     "match_opposite_iid": "true|false",
-    "matching_target": "ANY|DEVICE|IP|NETWORK|CLIENT|MAC|WEB|REGION|IID",
+    "matching_target": "ANY|DEVICE|IP|NETWORK|CLIENT|MAC|WEB|REGION|IID|APP|APP_CATEGORY",
     "iid": "",
+    "app_ids": [
+      "[0-9]+"
+    ],
+    "app_category_ids": [
+      "[0-9]+"
+    ],
     "regions": [
       ""
     ],
