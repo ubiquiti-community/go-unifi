@@ -238,7 +238,7 @@ type Network struct {
 	VLANEnabled                                   bool                            `json:"vlan_enabled"`
 	VPNBindingMode                                *string                         `json:"vpn_binding_mode,omitempty"` // static|interface|any
 	VPNClientConfigurationRemoteIPOverride        *string                         `json:"vpn_client_configuration_remote_ip_override,omitempty"`
-	VPNClientConfigurationRemoteIPOverrideEnabled bool                            `json:"vpn_client_configuration_remote_ip_override_enabled"`
+	VPNClientConfigurationRemoteIPOverrideEnabled *bool                           `json:"vpn_client_configuration_remote_ip_override_enabled,omitempty"`
 	VPNClientDefaultRoute                         bool                            `json:"vpn_client_default_route"`
 	VPNClientPullDNS                              bool                            `json:"vpn_client_pull_dns"`
 	VPNProtocol                                   *string                         `json:"vpn_protocol,omitempty"`       // TCP|UDP
