@@ -704,6 +704,15 @@ func main() {
 
 				return nil
 			}
+		case "SettingGuestAccess":
+			// The controller stores expire as a number of minutes (UniFi
+			// Network 10.6.109) or the string "custom"; the type takes both.
+			resource.FieldProcessor = func(name string, f *FieldInfo) error {
+				if name == "Expire" {
+					f.FieldType = fields.NumberOrString
+				}
+				return nil
+			}
 		case "SettingMgmt":
 			// UniFi Network 11.0.104 sends an SSH key's date as a number; the
 			// type takes a string as well.
