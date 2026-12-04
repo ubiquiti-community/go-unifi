@@ -34,6 +34,7 @@ type FirewallZone struct {
 	NoEdit   bool   `json:"attr_no_edit,omitempty"`
 
 	DefaultZone *bool    `json:"default_zone,omitempty"`
+	ExternalID  string   `json:"external_id,omitempty"`
 	Name        string   `json:"name,omitempty"`
 	NetworkIDs  []string `json:"network_ids"`
 	ZoneKey     string   `json:"zone_key,omitempty"`
