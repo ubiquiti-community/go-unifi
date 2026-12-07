@@ -612,6 +612,31 @@ func (c *ApiClient) setServerVersion(ctx context.Context) (err error) {
 	return nil
 }
 
+// Do sends a request to the controller and decodes the JSON response into
+// respBody.
+//
+//   - method is the HTTP method, such as http.MethodGet.
+//   - relativeURL is relative to the controller's API root, for example
+//     "api/s/default/stat/device" or "v2/api/site/default/firewall/zone".
+//   - reqBody, if not nil, is sent as the JSON request body.
+//   - respBody, if not nil, receives the decoded response. It can be any value
+//     encoding/json can decode into.
+//   - query maps, if given, are added to the URL as query parameters.
+//
+// The response is decoded as is, including any {"meta", "data"} envelope.
+//
+// A 200 response that reports "rc": "error" in its body is not returned as an
+// error.
+func (c *ApiClient) Do(
+	ctx context.Context,
+	method, relativeURL string,
+	reqBody any,
+	respBody any,
+	query ...map[string]string,
+) error {
+	return c.do(ctx, method, relativeURL, reqBody, respBody, query...)
+}
+
 func (c *ApiClient) do(
 	ctx context.Context,
 	method, relativeURL string,
