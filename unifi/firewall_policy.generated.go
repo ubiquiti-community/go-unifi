@@ -100,6 +100,7 @@ type FirewallPolicyDestination struct {
 	PortMatchingType      string   `json:"port_matching_type,omitempty"` // ANY|SPECIFIC|LIST|OBJECT
 	Regions               []string `json:"regions,omitempty"`
 	WebDomains            []string `json:"web_domains,omitempty"`
+	WebGroupID            string   `json:"web_group_id,omitempty"`
 	ZoneID                string   `json:"zone_id,omitempty"`
 }
 
@@ -182,6 +183,7 @@ type FirewallPolicySource struct {
 	PortMatchingType      string   `json:"port_matching_type,omitempty"` // ANY|SPECIFIC|LIST|OBJECT
 	Regions               []string `json:"regions,omitempty"`
 	WebDomains            []string `json:"web_domains,omitempty"`
+	WebGroupID            string   `json:"web_group_id,omitempty"`
 	ZoneID                string   `json:"zone_id,omitempty"`
 }
 

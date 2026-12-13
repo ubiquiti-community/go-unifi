@@ -17,6 +17,7 @@
     "web_domains": [
       ""
     ],
+    "web_group_id": "",
     "match_mac": "true|false",
     "match_opposite_ips": "true|false",
     "match_opposite_ports": "true|false",
@@ -76,6 +77,7 @@
     "web_domains": [
       ""
     ],
+    "web_group_id": "",
     "match_mac": "true|false",
     "mac": "",
     "match_opposite_ips": "true|false",
