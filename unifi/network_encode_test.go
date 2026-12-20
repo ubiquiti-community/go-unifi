@@ -1605,3 +1605,45 @@ func TestMarshalNetworkUPnPLanEnabled(t *testing.T) {
 		}
 	}
 }
+
+// A WireGuard client's IPv6 address reaches the wire: without ipv6_subnet the
+// controller builds an IPv4-only interface (no inner v6 address, no ::/0 in
+// its allowed IPs), and a provider that set the field reads it back as null.
+func TestMarshalNetworkVPNClientWireGuardIPv6(t *testing.T) {
+	name := "wg-client"
+	subnet := "192.0.2.10/32"
+	subnet6 := "2001:db8:250::10/128"
+	vpnType := "wireguard-client"
+	mode := "manual"
+	network := &Network{
+		Name:                &name,
+		Purpose:             PurposeVPNClient,
+		Enabled:             boolPtr(true),
+		IPSubnet:            &subnet,
+		IPV6Subnet:          &subnet6,
+		VPNType:             &vpnType,
+		WireguardClientMode: &mode,
+	}
+	data, err := json.Marshal(network)
+	if err != nil {
+		t.Fatalf("Failed to marshal: %v", err)
+	}
+	var got map[string]any
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatalf("Failed to unmarshal JSON: %v", err)
+	}
+	if got["ipv6_subnet"] != subnet6 {
+		t.Errorf("ipv6_subnet = %v, want %s", got["ipv6_subnet"], subnet6)
+	}
+	if got["ip_subnet"] != subnet {
+		t.Errorf("ip_subnet = %v, want %s", got["ip_subnet"], subnet)
+	}
+
+	// Without one, the field stays off the wire.
+	network.IPV6Subnet = nil
+	data, err = json.Marshal(network)
+	if err != nil {
+		t.Fatalf("Failed to marshal: %v", err)
+	}
+	checkJSONFields(t, data, []string{"ip_subnet", "wireguard_client_mode"}, []string{"ipv6_subnet"})
+}

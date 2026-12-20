@@ -800,6 +800,9 @@ func (n *Network) marshalVPNClient() ([]byte, error) {
 		Purpose  string  `json:"purpose"`
 		Enabled  *bool   `json:"enabled,omitempty"`
 		IPSubnet *string `json:"ip_subnet,omitempty"`
+		// The client interface's IPv6 address; without it the controller
+		// builds an IPv4-only interface.
+		IPV6Subnet *string `json:"ipv6_subnet,omitempty"`
 
 		// VPN Type
 		VPNType *string `json:"vpn_type,omitempty"`
@@ -831,10 +834,11 @@ func (n *Network) marshalVPNClient() ([]byte, error) {
 		NoDelete: n.NoDelete,
 		NoEdit:   n.NoEdit,
 
-		Name:     n.Name,
-		Purpose:  n.Purpose,
-		Enabled:  n.Enabled,
-		IPSubnet: n.IPSubnet,
+		Name:       n.Name,
+		Purpose:    n.Purpose,
+		Enabled:    n.Enabled,
+		IPSubnet:   n.IPSubnet,
+		IPV6Subnet: n.IPV6Subnet,
 
 		// VPN Type
 		VPNType: n.VPNType,
