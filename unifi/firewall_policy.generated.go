@@ -169,6 +169,7 @@ type FirewallPolicySource struct {
 	IPs                   []string `json:"ips,omitempty"`
 	Iid                   string   `json:"iid,omitempty"`
 	MAC                   string   `json:"mac,omitempty"`
+	MACs                  []string `json:"macs,omitempty"`
 	MatchMAC              bool     `json:"match_mac"`
 	MatchOppositeIPs      bool     `json:"match_opposite_ips"`
 	MatchOppositeIid      bool     `json:"match_opposite_iid"`
